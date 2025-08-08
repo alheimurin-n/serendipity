@@ -1,0 +1,9 @@
+name = "questbot"
+main = "src/index.ts"
+compatibility_date = "2024-11-12"
+
+[vars]
+# сюда НЕ клади секреты — используй wrangler secret put
+
+[observability]
+enabled = true

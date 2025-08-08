@@ -1,0 +1,26 @@
+{
+  "welcome": "Hi. I'm your quest generator.",
+  "choose_language": "Choose a language:",
+  "choose_categories": "Choose categories:",
+  "buttons": {
+    "new": "🔁 New",
+    "history": "📜 History",
+    "settings": "⚙️ Settings",
+    "back": "⬅️ Back"
+  },
+  "cmd": {
+    "start": "Welcome!",
+    "quest": "Your quest:",
+    "history": "Recent quests:",
+    "stats": "Your stats:",
+    "settings": "Settings"
+  },
+  "categories": {
+    "creative": "🎨 Creativity",
+    "practical": "🛠 Practical",
+    "knowledge": "🌍 Knowledge",
+    "fun": "🎭 Fun",
+    "anomaly": "🌀 Anomalous",
+    "mix": "🔀 Mix"
+  }
+}
