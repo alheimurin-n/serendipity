@@ -63,7 +63,6 @@ export async function onGetToday(env:any, chatId:number, tgId:number) {
       await sendMessage(env.BOT_TOKEN, chatId, msg);
       break;
     }
-    // пишем в историю ключ (id пока null, т.к. берём из файла)
     await DB.insertHistory(env, user.id, { id: null, key: picked.key });
     await sendMessage(env.BOT_TOKEN, chatId, picked.text);
     remaining--;

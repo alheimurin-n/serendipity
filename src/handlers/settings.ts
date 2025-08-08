@@ -2,6 +2,10 @@ import { DB } from '../services/db';
 import { t } from '../services/i18n';
 import { answerCallbackQuery, editMessageReplyMarkup, sendMessage } from '../telegram';
 
+const HARD_LIMIT = 3;
+const ALL_CATS = ['creative','practical','knowledge','fun','anomaly','mix'] as const;
+type Cat = typeof ALL_CATS[number];
+
 function categoriesKeyboard(tr: any, selected: string[]) {
   const is = (c: string) => selected?.includes(c);
   return {
@@ -36,15 +40,44 @@ export async function onCallback(env: any, cb: any) {
     await DB.updateUser(env, user.id, { lang });
     await answerCallbackQuery(env.BOT_TOKEN, cb.id); // без текста — безопасно
     needRefreshKb = true;
+
   } else if (data.startsWith('cat:')) {
-    const cat = data.split(':')[1];
-    let cats = (user.selected_categories || ['mix']) as string[];
-    if (!cats.includes(cat)) cats = [...cats, cat];
-    else cats = cats.filter(c => c !== cat);
-    if (!cats.length) cats = ['mix']; // чтобы не остаться с пустым набором
-    await DB.updateUser(env, user.id, { selected_categories: cats });
-    await answerCallbackQuery(env.BOT_TOKEN, cb.id);
-    needRefreshKb = true;
+    const cat = data.split(':')[1] as Cat;
+    let cats = (user.selected_categories || ['mix']) as Cat[];
+
+    if (cat === 'mix') {
+      // если включили MIX — сбрасываем остальные, остаётся только mix
+      if (!cats.includes('mix') || cats.length > 1) {
+        cats = ['mix'];
+        await DB.updateUser(env, user.id, { selected_categories: cats });
+        await answerCallbackQuery(env.BOT_TOKEN, cb.id);
+        needRefreshKb = true;
+      } else {
+        await answerCallbackQuery(env.BOT_TOKEN, cb.id);
+      }
+    } else {
+      // ручной режим: без mix, максимум 3
+      cats = cats.filter(c => c !== 'mix');
+
+      if (!cats.includes(cat)) {
+        if (cats.length >= HARD_LIMIT) {
+          await answerCallbackQuery(env.BOT_TOKEN, cb.id);
+          try { await answerCallbackQuery(env.BOT_TOKEN, cb.id, `Максимум ${HARD_LIMIT} категории`); } catch {}
+        } else {
+          cats = [...cats, cat];
+          await DB.updateUser(env, user.id, { selected_categories: cats });
+          await answerCallbackQuery(env.BOT_TOKEN, cb.id);
+          needRefreshKb = true;
+        }
+      } else {
+        cats = cats.filter(c => c !== cat);
+        if (cats.length === 0) cats = ['mix']; // если всё сняли — вернёмся к mix
+        await DB.updateUser(env, user.id, { selected_categories: cats });
+        await answerCallbackQuery(env.BOT_TOKEN, cb.id);
+        needRefreshKb = true;
+      }
+    }
+
   } else if (data.startsWith('cmd:')) {
     const cmd = data.split(':')[1];
     await answerCallbackQuery(env.BOT_TOKEN, cb.id);
