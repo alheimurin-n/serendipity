@@ -1,6 +1,6 @@
 import { sendMessage, kbInline } from '../telegram';
 import { DB } from '../services/db';
-import { pickQuestFromFile, renderPickedQuestText } from '../services/quests';
+import { pickQuestFlexible } from '../services/quests';
 
 function tLimit(lang: string) {
   if (lang === 'ua') return 'Сьогодні ліміт — 3 квести. Повертайся завтра або глянь /history 🙂';
@@ -14,7 +14,6 @@ function tEmptyPool(lang: string) {
   return 'Нет квестов под выбранные категории. Измени их в /settings или попробуй 🔀 Микс.';
 }
 
-// считаем, сколько уже запросили сегодня (по Киеву, UTC+03:00)
 async function countToday(env: any, userId: number): Promise<number> {
   const now = new Date();
   const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
@@ -49,10 +48,10 @@ async function countToday(env: any, userId: number): Promise<number> {
 
 export async function onQuest(env: any, chatId: number, tgId: number) {
   const user = await DB.getOrCreateUser(env, tgId);
-  const lang = (user.lang || 'ru') as 'ru' | 'ua' | 'en';
-  const cats = (user.selected_categories || ['mix']) as ('creative'|'practical'|'knowledge'|'fun'|'anomaly'|'mix')[];
+  const lang: 'ru'|'ua'|'en' = user.lang || 'ru';
+  const cats: Array<'creative'|'practical'|'knowledge'|'fun'|'anomaly'|'mix'> = user.selected_categories || ['mix'];
 
-  // 1) Лимит 3 в сутки
+  // лимит 3/день
   const todayCount = await countToday(env, user.id);
   if (todayCount >= 3) {
     const kb = kbInline([
@@ -62,17 +61,12 @@ export async function onQuest(env: any, chatId: number, tgId: number) {
     return;
   }
 
-  // 2) Выбираем квест из файла (твой формат)
-  const picked = pickQuestFromFile(lang, cats);
+  const picked = pickQuestFlexible(lang, cats);
   if (!picked) {
-    const kb = kbInline([
-      [{ text: '⚙️ /settings', data: 'cmd:settings' }, { text: '🔀 /quest', data: 'cmd:quest' }]
-    ]);
+    const kb = kbInline([[{ text: '⚙️ /settings', data: 'cmd:settings' }, { text: '🔀 /quest', data: 'cmd:quest' }]]);
     await sendMessage(env.BOT_TOKEN, chatId, tEmptyPool(lang), kb);
     return;
   }
-
-  const text = renderPickedQuestText(picked.category, lang, picked.text);
 
   const kb = kbInline([
     [
@@ -82,9 +76,6 @@ export async function onQuest(env: any, chatId: number, tgId: number) {
     ]
   ]);
 
-  // 3) Пишем в историю: quest_key = "<category>:<lang>:<index>"
   await DB.insertHistory(env, user.id, { id: null, key: picked.key });
-
-  // 4) Отправляем
-  await sendMessage(env.BOT_TOKEN, chatId, text, kb);
+  await sendMessage(env.BOT_TOKEN, chatId, picked.text, kb);
 }
